@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Publicly visible user profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "avatarUrl": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated private user profile containing PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["viewer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Movie clip genre or regional cinema category.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "createdAt", "updatedAt"]
+    },
+    "Clip": {
+      "title": "Clip",
+      "description": "Authorized, licensed, or public-domain movie clip entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "titleLower": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "categorySlug": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "thumbnailUrl": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "videoUrl": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "embedType": { "type": "string", "enum": ["direct", "embed"] },
+        "durationSeconds": { "type": "number" },
+        "resolution": { "type": "string", "enum": ["720p", "1080p", "2K", "4K"] },
+        "tags": { "type": "array" },
+        "licenseType": { "type": "string", "enum": ["Public Domain", "Creative Commons", "Licensed Studio", "Owner Upload"] },
+        "rightsHolder": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "views": { "type": "number" },
+        "isFeatured": { "type": "boolean" },
+        "homepageSection": { "type": "string", "enum": ["featured", "trending", "latest", "recommended", "standard"] },
+        "status": { "type": "string", "enum": ["published", "draft", "archived"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "title",
+        "titleLower",
+        "description",
+        "categoryId",
+        "categoryName",
+        "categorySlug",
+        "thumbnailUrl",
+        "videoUrl",
+        "embedType",
+        "durationSeconds",
+        "resolution",
+        "tags",
+        "licenseType",
+        "rightsHolder",
+        "views",
+        "isFeatured",
+        "homepageSection",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "User favorite bookmark linking a user to a clip.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 3, "maxLength": 260 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clipId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "clipId", "createdAt"]
+    },
+    "ClipView": {
+      "title": "ClipView",
+      "description": "Authenticated playback view log for analytics.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clipId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "viewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "clipId", "viewedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Homepage section visibility and editorial titles managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "heroHeadline": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "heroSubheadline": { "type": "string", "minLength": 3, "maxLength": 280 },
+        "showFeaturedSection": { "type": "boolean" },
+        "showTrendingSection": { "type": "boolean" },
+        "showLatestSection": { "type": "boolean" },
+        "showCategoriesSection": { "type": "boolean" },
+        "showMostViewedSection": { "type": "boolean" },
+        "showRecommendedSection": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "heroHeadline",
+        "heroSubheadline",
+        "showFeaturedSection",
+        "showTrendingSection",
+        "showLatestSection",
+        "showCategoriesSection",
+        "showMostViewedSection",
+        "showRecommendedSection",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public user profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated private user PII document (email, role)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin lookup registry."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Clip taxonomy categories."
+    },
+    "/clips/{clipId}": {
+      "schema": { "$ref": "#/entities/Clip" },
+      "description": "Authorized movie clips library catalog."
+    },
+    "/favorites/{favoriteId}": {
+      "schema": { "$ref": "#/entities/Favorite" },
+      "description": "User clip favorites keyed as userId_clipId."
+    },
+    "/views/{viewId}": {
+      "schema": { "$ref": "#/entities/ClipView" },
+      "description": "Clip playback view audit entries."
+    },
+    "/site_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Homepage section visibility and editorial configuration."
+    }
+  }
+}

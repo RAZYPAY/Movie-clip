@@ -1,0 +1,328 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /test/connection {
+      allow get: if true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCompositeId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'chandankumar994206429@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrapAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidHttpUrl(url) {
+      return url is string && url.size() >= 1 && url.size() <= 1500 && (
+        url.matches('^https://.*') ||
+        url.matches('^/src/assets/images/.*')
+      );
+    }
+
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'avatarUrl', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.username is string && data.username.size() >= 2 && data.username.size() <= 60
+        && (!('avatarUrl' in data) || (data.avatarUrl is string && data.avatarUrl.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.role in ['viewer', 'admin']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && data.uid == adminUid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidCategory(data, categoryId) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'slug', 'description', 'createdAt', 'updatedAt'])
+        && data.id == categoryId
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64 && data.slug.matches('^[a-z0-9\\-]+$')
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidClip(data, clipId) {
+      return data.keys().hasAll([
+          'id', 'title', 'titleLower', 'description', 'categoryId', 'categoryName',
+          'categorySlug', 'thumbnailUrl', 'videoUrl', 'embedType', 'durationSeconds',
+          'resolution', 'tags', 'licenseType', 'rightsHolder', 'views',
+          'isFeatured', 'homepageSection', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'titleLower', 'description', 'categoryId', 'categoryName',
+          'categorySlug', 'thumbnailUrl', 'videoUrl', 'embedType', 'durationSeconds',
+          'resolution', 'tags', 'licenseType', 'rightsHolder', 'views',
+          'isFeatured', 'homepageSection', 'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.id == clipId
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.titleLower is string && data.titleLower.size() >= 2 && data.titleLower.size() <= 160
+        && data.description is string && data.description.size() <= 2000
+        && isValidId(data.categoryId)
+        && data.categoryName is string && data.categoryName.size() >= 2 && data.categoryName.size() <= 60
+        && data.categorySlug is string && data.categorySlug.size() >= 2 && data.categorySlug.size() <= 64
+        && isValidHttpUrl(data.thumbnailUrl)
+        && isValidHttpUrl(data.videoUrl)
+        && data.embedType in ['direct', 'embed']
+        && data.durationSeconds is number && data.durationSeconds >= 1 && data.durationSeconds <= 36000
+        && data.resolution in ['720p', '1080p', '2K', '4K']
+        && data.tags is list && data.tags.size() <= 12
+        && (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 40))
+        && data.licenseType in ['Public Domain', 'Creative Commons', 'Licensed Studio', 'Owner Upload']
+        && data.rightsHolder is string && data.rightsHolder.size() >= 1 && data.rightsHolder.size() <= 160
+        && data.views is number && data.views >= 0
+        && data.isFeatured is bool
+        && data.homepageSection in ['featured', 'trending', 'latest', 'recommended', 'standard']
+        && data.status in ['published', 'draft', 'archived']
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data, favoriteId) {
+      return data.keys().hasAll(['id', 'userId', 'clipId', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userId', 'clipId', 'createdAt'])
+        && data.id == favoriteId
+        && data.userId == request.auth.uid
+        && isValidId(data.clipId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClipView(data, viewId) {
+      return data.keys().hasAll(['id', 'userId', 'clipId', 'viewedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'clipId', 'viewedAt'])
+        && data.id == viewId
+        && data.userId == request.auth.uid
+        && isValidId(data.clipId)
+        && data.viewedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data, settingId) {
+      return data.keys().hasAll([
+          'id', 'heroHeadline', 'heroSubheadline', 'showFeaturedSection',
+          'showTrendingSection', 'showLatestSection', 'showCategoriesSection',
+          'showMostViewedSection', 'showRecommendedSection', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'heroHeadline', 'heroSubheadline', 'showFeaturedSection',
+          'showTrendingSection', 'showLatestSection', 'showCategoriesSection',
+          'showMostViewedSection', 'showRecommendedSection', 'updatedAt'
+        ])
+        && data.id == settingId
+        && data.heroHeadline is string && data.heroHeadline.size() >= 3 && data.heroHeadline.size() <= 120
+        && data.heroSubheadline is string && data.heroSubheadline.size() >= 3 && data.heroSubheadline.size() <= 280
+        && data.showFeaturedSection is bool
+        && data.showTrendingSection is bool
+        && data.showLatestSection is bool
+        && data.showCategoriesSection is bool
+        && data.showMostViewedSection is bool
+        && data.showRecommendedSection is bool
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'avatarUrl', 'updatedAt'])) ||
+          isAdmin()
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'info' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && docId == 'info'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && (incoming().role == 'viewer' || isBootstrapAdmin());
+        allow update: if isValidId(userId)
+          && docId == 'info'
+          && isAdmin()
+          && isValidUserPrivate(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'email', 'updatedAt']);
+        allow delete: if isValidId(userId) && isAdmin();
+      }
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid)
+        && isAdmin()
+        && isValidAdminRecord(incoming(), adminUid)
+        && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdmin() && adminUid != request.auth.uid;
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId)
+        && isAdmin()
+        && isValidCategory(incoming(), categoryId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId)
+        && isAdmin()
+        && isValidCategory(incoming(), categoryId)
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'slug', 'description', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    match /clips/{clipId} {
+      allow get: if isValidId(clipId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isValidId(clipId)
+        && isAdmin()
+        && isValidClip(incoming(), clipId)
+        && incoming().createdBy == request.auth.uid
+        && incoming().views == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/categories/$(incoming().categoryId));
+      allow update: if isValidId(clipId)
+        && isValidClip(incoming(), clipId)
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'titleLower', 'description', 'categoryId', 'categoryName', 'categorySlug',
+            'thumbnailUrl', 'videoUrl', 'embedType', 'durationSeconds', 'resolution', 'tags',
+            'licenseType', 'rightsHolder', 'isFeatured', 'homepageSection', 'status', 'updatedAt'
+          ])) ||
+          (isVerifiedUser()
+            && existing().status == 'published'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['views'])
+            && incoming().views == existing().views + 1
+          )
+        );
+      allow delete: if isValidId(clipId) && isAdmin();
+    }
+
+    match /favorites/{favoriteId} {
+      allow get: if isValidCompositeId(favoriteId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidCompositeId(favoriteId)
+        && isVerifiedUser()
+        && isValidFavorite(incoming(), favoriteId)
+        && favoriteId == (request.auth.uid + '_' + incoming().clipId)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/clips/$(incoming().clipId));
+      allow update: if false;
+      allow delete: if isValidCompositeId(favoriteId)
+        && isVerifiedUser()
+        && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /views/{viewId} {
+      allow get: if isValidId(viewId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(viewId)
+        && isVerifiedUser()
+        && isValidClipView(incoming(), viewId)
+        && incoming().viewedAt == request.time
+        && exists(/databases/$(database)/documents/clips/$(incoming().clipId));
+      allow update: if false;
+      allow delete: if isValidId(viewId) && isAdmin();
+    }
+
+    match /site_settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if false;
+      allow create: if isValidId(settingId)
+        && isAdmin()
+        && isValidSiteSettings(incoming(), settingId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId)
+        && isAdmin()
+        && isValidSiteSettings(incoming(), settingId)
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'heroHeadline', 'heroSubheadline', 'showFeaturedSection',
+          'showTrendingSection', 'showLatestSection', 'showCategoriesSection',
+          'showMostViewedSection', 'showRecommendedSection', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

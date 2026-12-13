@@ -1,0 +1,6 @@
+{
+  "name": "Movie Clip Hub",
+  "description": "A scalable dark cinematic library for discovering, organizing, and streaming licensed, public-domain, and owner-uploaded movie clips.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
